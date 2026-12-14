@@ -8,9 +8,9 @@ extends Node3D
 @export_group("Shake")
 @export var shake_start_speed: float = 20.0   # km/h, no shake below this
 @export var shake_full_speed: float = 100.0   # km/h, maximum shake from here up
-@export var shake_max_offset: float = 0.05    # strength at full speed
-@export var shake_min_rate: float = 2.0       # vibration speed at low speed
-@export var shake_max_rate: float = 8.0      # vibration speed at full speed
+@export var shake_max_offset: float = 0.1    # strength at full speed
+@export var shake_min_rate: float = .5       # vibration speed at low speed
+@export var shake_max_rate: float = 2.0      # vibration speed at full speed
 @export var shake_smoothing: float = 100.0      # how quickly strength follows speed
 
 # variables
@@ -63,7 +63,7 @@ func calculate_shake(delta):
 	if not camera:
 		return
 	
-	var speed := absf(motorcycle.speed_kmh)
+	var speed := absf(motorcycle.linear_velocity.length() * 3.6)
 	var target := clampf(inverse_lerp(shake_start_speed, shake_full_speed, speed), 0.0, 1.0)
 	shake_intensity = lerpf(shake_intensity, target, 1.0 - exp(-shake_smoothing * delta))
 	

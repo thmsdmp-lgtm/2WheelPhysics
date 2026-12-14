@@ -1,0 +1,12 @@
+res://scenes/world.scn
+res://scripts/motorcycle.gd
+res://scripts/motorcycle-2.gd
+res://scripts/camera_rig.gd
+res://scenes/motorcycle.scn
+res://scripts/motorcycle/balance.gd
+res://scripts/motorcycle/motorcycle-2.gd
+res://scripts/motorcycle/control.gd
+res://scripts/motorcycle/moto_control.gd
+res://scripts/motorcycle/engine.gd
+res://scripts/motorcycle/roll.gd
+res://scripts/motorcycle/motorcycle.gd
