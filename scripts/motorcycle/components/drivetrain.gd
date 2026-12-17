@@ -1,12 +1,20 @@
 # script responsible for engine simulation
 extends  Node3D
 
-# -- settings / tune -- #
-@export_category("TUNE")
+# -- SETTINGS / TUNE -- #
+@export_category("SETTINGS / TUNE")
+
+@export_group("INPUT")
+## throttle input action name
+@export var throttle_action_name:String
+## brake input action name
+@export var brake_action_name:String
 
 @export_group("POWER")
 ## max torque the engine can output
 @export var max_torque:float = 50.0
+## max torque the brakes can output
+@export var brake_torque:float = 50.0
 @export var torque_curve:Curve 
 
 @export_group("TRANSMISSION")
@@ -28,27 +36,20 @@ extends  Node3D
 
 @export_group("ENGINE")
 ## how much inertia the engine has
-@export var engine_inertia: float = 0.05
+@export var engine_inertia: float = 0.04
 
-# -- required nodes -- #
-@export_category("REQUIRED NODES")
+# -- REQUIRED NODES -- #
 
 ## vehicle body 3d
-@export var moto:VehicleBody3D
+var moto:VehicleBody3D
 
 ## front and rear wheel
-@export var fw:VehicleWheel3D
-@export var rw:VehicleWheel3D
+var fw:VehicleWheel3D
+var rw:VehicleWheel3D
 
-# rpm
-@export var rpm_stick:Control
-
-# sound
-@export var sound_low:AudioStreamPlayer3D
-@export var sound_mid:AudioStreamPlayer3D
-
-# -- runtime variables -- #
-
+# -- RUNTIME VARIABLES -- #
+var throttle:float
+var brake:float
 var engine_rpm:float
 var rpm_ratio:float
 var rpm_ratio_raw:float
@@ -70,13 +71,14 @@ func _ready() -> void:
 	engine_rpm = idle_rpm
 	engine_angular_velocity = idle_rpm * TAU / 60.0
 	
-	# find vehicle if not set
+	# find vehicle
 	var node = get_parent()
 	while node and not node is VehicleBody3D:
 		node = node.get_parent()
 	moto = node
+	if not moto is VehicleBody3D: return
 	
-	# find wheels if not set
+	# find wheels
 	if not fw:
 		var w = moto.get_node_or_null("fw")
 		if w: fw = w
@@ -85,8 +87,12 @@ func _ready() -> void:
 		if w: rw = w
 
 # physics loop
-func process(delta):
-	if not moto: return
+func _physics_process(delta):
+	if not moto:
+		push_error("cannot find vehicle")
+		return
+	if not fw or not rw:
+		push_error("cannot find rear or front wheels, rename wheels to 'fw' and 'fw'")
 	
 	# input
 	if Input.is_action_just_pressed("r"):
@@ -99,14 +105,28 @@ func process(delta):
 	
 	# apply calculated forces
 	apply_forces()
+
+func check_wheelspin(wheel: VehicleWheel3D):
+	if not wheel.is_in_contact():
+		return
 	
-	# sound
-	sound()
+	var wheel_radius = wheel.wheel_radius
+	var wheel_angular_velocity = wheel.get_rpm() * TAU / 60.0
 	
-	print("G: ",current_gear," RPM: ",engine_rpm," KMH: ",moto.linear_velocity.length() * 3.6)
+	var actual_wheel_speed = wheel_angular_velocity * wheel_radius
+	var vehicle_speed = moto.linear_velocity.length()
+		
+	var slip_speed = actual_wheel_speed - vehicle_speed
+	
+	if slip_speed > 1.0:
+		print("Wheelspin: ", slip_speed)
 
 # apply the calculated forces to the wheels
 func apply_forces():
+	
+	# brakes
+	fw.brake = brake_torque * brake
+	
 	if current_gear == 0:
 		wheel_torque = 0.0
 		rw.engine_force = 0.0
@@ -131,7 +151,8 @@ func upd_torque(throttle: float):
 
 # calculate rpm
 func upd_rpm(delta):
-	var throttle = Input.get_action_strength("w")
+	throttle = Input.get_action_strength(throttle_action_name)
+	brake = Input.get_action_strength(brake_action_name)
 	var idle_av = idle_rpm * TAU / 60.0
 	var max_av = max_rpm * TAU / 60.0
 	
@@ -176,8 +197,8 @@ func upd_rpm(delta):
 	
 	# Redline fluctuation
 	rpm_fluctuate = 0.0
-
-	if engine_rpm >= max_rpm - 1.0:
+	
+	if engine_rpm >= (max_rpm) - 1.0:
 		rpm_fluctuate = sin(Time.get_ticks_msec() * 0.1) * rpm_fluctuate_mult
 		engine_rpm += rpm_fluctuate
 
@@ -187,22 +208,5 @@ func upd_rpm(delta):
 		0.0,
 		1.0
 	)
-
+	
 	rpm_ratio_raw = clampf(engine_rpm / max_rpm, 0.0, 1.0)
-
-	if rpm_stick:
-		rpm_stick.rotation = lerpf(rpm_stick.rotation,deg_to_rad(180.0 * rpm_ratio),0.5)
-
-# update sound
-func sound():
-	if sound_low and sound_mid:
-		if not sound_low.playing:
-			sound_low.play()
-		if not sound_mid.playing:
-			sound_mid.play()
-		
-		sound_low.pitch_scale = 1 + rpm_ratio
-		sound_low.volume_db = linear_to_db(maxf(1 - rpm_ratio,0.1))
-		
-		sound_mid.pitch_scale = 1 + rpm_ratio + abs(rpm_fluctuate / (rpm_fluctuate_mult * 4))
-		sound_mid.volume_db = linear_to_db(maxf(rpm_ratio,0.1))

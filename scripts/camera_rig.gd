@@ -43,19 +43,19 @@ func _physics_process(delta: float) -> void:
 
 func calculate_rotation(delta):
 	var target := motorcycle.global_rotation
+	var target_yaw := target.y + PI  # turn the rig around to face the bike's forward
 	
-	# yaw and pitch follow instantly
-	rotation.x = lerp_angle(rotation.x,target.x,.5)
+	# yaw and pitch follow quickly (negated because the rig is turned 180°)
+	rotation.x = lerp_angle(rotation.x, -target.x, .5)
 	if not right_held:
-		rotation.y = lerp_angle(rotation.y,target.y,.1)
+		rotation.y = lerp_angle(rotation.y, target_yaw, .1)
 	else:
 		var mouse_velo = Input.get_last_mouse_velocity()
-		rotation.y -= deg_to_rad(0.001*mouse_velo.x)
+		rotation.y -= deg_to_rad(0.001 * mouse_velo.x)
 	
 	# roll (lean) is smoothed
-	var target_roll := target.z * lean_amount
+	var target_roll := -target.z * lean_amount
 	rotation.z = lerp_angle(rotation.z, target_roll, 1.0 - exp(-lean_follow_speed * delta))
-
 func calculate_position(_delta):
 	global_position = motorcycle.global_position
 

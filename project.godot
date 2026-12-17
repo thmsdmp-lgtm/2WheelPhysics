@@ -15,6 +15,10 @@ run/main_scene="uid://bg37jbf5hd66e"
 config/features=PackedStringArray("4.7")
 config/icon="res://assets/icon.svg"
 
+[audio]
+
+buses/default_bus_layout=""
+
 [input]
 
 a={
